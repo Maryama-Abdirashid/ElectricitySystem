@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Receipt {{ payment.receipt_number }}{% endblock %}
+{% block page_heading %}Official Payment Receipt{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
+    <a href="{{ url_for('payments.list_payments') }}" class="btn btn-light border btn-sm">
+        <i class="bi bi-arrow-left"></i> Back to Payments
+    </a>
+    <div class="d-flex gap-2">
+        <button onclick="window.print()" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-printer"></i> Print Receipt
+        </button>
+        <a href="{{ url_for('payments.download_receipt_pdf', payment_id=payment.id) }}" class="btn btn-danger btn-sm">
+            <i class="bi bi-file-earmark-pdf"></i> Download PDF
+        </a>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card p-4 p-md-5">
+            <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-4">
+                <div>
+                    <h4 class="fw-bold text-primary mb-1">{{ company_name }}</h4>
+                    <small class="text-muted">Official Payment Receipt</small>
+                </div>
+                <div class="text-end">
+                    <div class="fw-bold fs-5">{{ payment.receipt_number }}</div>
+                    <span class="badge bg-success">CONFIRMED</span>
+                </div>
+            </div>
+
+            <table class="table table-bordered mb-4">
+                <tr><th class="bg-light w-35">Payment Date</th><td>{{ payment.payment_date.strftime('%Y-%m-%d %H:%M UTC') }}</td></tr>
+                <tr><th class="bg-light">Customer</th><td>{{ payment.customer.full_name }} ({{ payment.customer.customer_number }})</td></tr>
+                <tr><th class="bg-light">Invoice Number</th><td>{{ payment.bill.invoice_number }} ({{ payment.bill.period_label }})</td></tr>
+                <tr><th class="bg-light">Payment Method</th><td>{{ payment.payment_method.name }}</td></tr>
+                <tr><th class="bg-light">Transaction Ref</th><td>{{ payment.transaction_reference or 'N/A' }}</td></tr>
+                <tr><th class="bg-light">Payer Phone</th><td>{{ payment.payer_phone or 'N/A' }}</td></tr>
+                <tr class="table-success"><th class="fw-bold">Amount Paid</th><td class="fw-bold fs-5 text-success">{{ currency_symbol }}{{ "{:,.2f}".format(payment.amount) }}</td></tr>
+                <tr><th class="bg-light">Remaining Invoice Balance</th><td class="fw-semibold">{{ currency_symbol }}{{ "{:,.2f}".format(payment.bill.balance_due) }} ({{ payment.bill.status|upper }})</td></tr>
+            </table>
+
+            <p class="small text-muted text-center mb-0">Thank you for your payment. Keep this receipt for your records.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

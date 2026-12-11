@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Invoice {{ bill.invoice_number }}{% endblock %}
+{% block page_heading %}Electricity Invoice{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
+    <a href="{{ url_for('bills.list_bills') }}" class="btn btn-light border btn-sm">
+        <i class="bi bi-arrow-left"></i> Back to Bills
+    </a>
+    <div class="d-flex gap-2">
+        {% if bill.balance_due > 0 and current_user.has_role('admin', 'staff') %}
+            <a href="{{ url_for('payments.record_payment_view', bill_id=bill.id) }}" class="btn btn-success btn-sm">
+                <i class="bi bi-cash-coin"></i> Record Payment
+            </a>
+        {% endif %}
+        <button onclick="window.print()" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-printer"></i> Print Invoice
+        </button>
+        <a href="{{ url_for('bills.download_bill_pdf', bill_id=bill.id) }}" class="btn btn-danger btn-sm">
+            <i class="bi bi-file-earmark-pdf"></i> Download PDF
+        </a>
+    </div>
+</div>
+
+<div class="card p-4 p-md-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start border-bottom pb-4 mb-4">
+        <div>
+            <h3 class="fw-bold text-primary mb-1">{{ company_name }}</h3>
+            <div class="text-muted small">Official Electricity Billing Statement</div>
+        </div>
+        <div class="text-md-end">
+            <div class="fs-5 fw-bold">{{ bill.invoice_number }}</div>
+            {% set badge = {'paid':'success','partial':'warning','unpaid':'primary','overdue':'danger'}[bill.status] %}
+            <span class="badge bg-{{ badge }} text-uppercase">{{ bill.status }}</span>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <div class="small text-uppercase text-muted fw-bold mb-2">Billed To</div>
+            <div class="fw-bold">{{ bill.customer.full_name }}</div>
+            <div class="small text-muted">Customer #: {{ bill.customer.customer_number }}</div>
+            <div class="small text-muted">Meter #: {{ bill.meter.meter_number }}</div>
+            <div class="small text-muted">Phone: {{ bill.customer.phone }}</div>
+            <div class="small text-muted">{{ bill.customer.address }}</div>
+        </div>
+        <div class="col-md-6 text-md-end">
+            <div class="small text-uppercase text-muted fw-bold mb-2">Invoice Details</div>
+            <div class="small"><strong>Billing Period:</strong> {{ bill.period_label }}</div>
+            <div class="small"><strong>Billing Date:</strong> {{ bill.billing_date.strftime('%Y-%m-%d') }}</div>
+            <div class="small"><strong>Due Date:</strong> {{ bill.due_date.strftime('%Y-%m-%d') }}</div>
+            <div class="small"><strong>Tariff Plan:</strong> {{ bill.tariff_plan.name }}</div>
+        </div>
+    </div>
+
+    <div class="table-responsive mb-4">
+        <table class="table table-bordered mb-0">
+            <thead>
+                <tr>
+                    <th>Description</th>
+                    <th class="text-end">Prev Reading</th>
+                    <th class="text-end">Curr Reading</th>
+                    <th class="text-end">Units (kWh)</th>
+                    <th class="text-end">Price / kWh</th>
+                    <th class="text-end">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Electricity Consumption ({{ bill.period_label }})</td>
+                    <td class="text-end">{{ "{:,.2f}".format(bill.previous_reading) }}</td>
+                    <td class="text-end">{{ "{:,.2f}".format(bill.current_reading) }}</td>
+                    <td class="text-end fw-semibold">{{ "{:,.2f}".format(bill.units_consumed) }}</td>
+                    <td class="text-end">{{ currency_symbol }}{{ "{:.4f}".format(bill.price_per_kwh) }}</td>
+                    <td class="text-end fw-bold">{{ currency_symbol }}{{ "{:,.2f}".format(bill.total_amount) }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="row justify-content-end mb-4">
+        <div class="col-md-5 col-lg-4">
+            <table class="table table-sm mb-0">
+                <tr>
+                    <td class="text-muted">Total Amount</td>
+                    <td class="text-end fw-semibold">{{ currency_symbol }}{{ "{:,.2f}".format(bill.total_amount) }}</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">Amount Paid</td>
+                    <td class="text-end text-success fw-semibold">{{ currency_symbol }}{{ "{:,.2f}".format(bill.amount_paid) }}</td>
+                </tr>
+                <tr class="table-light">
+                    <td class="fw-bold">Balance Due</td>
+                    <td class="text-end fw-bold fs-5 {% if bill.balance_due > 0 %}text-danger{% else %}text-success{% endif %}">
+                        {{ currency_symbol }}{{ "{:,.2f}".format(bill.balance_due) }}
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </div>
+
+    {% if bill.payments %}
+    <h6 class="fw-bold mb-2">Payment History for this Invoice</h6>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0">
+            <thead>
+                <tr>
+                    <th>Receipt #</th>
+                    <th>Date</th>
+                    <th>Method</th>
+                    <th>Reference</th>
+                    <th class="text-end">Amount</th>
+                    <th class="no-print"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in bill.payments %}
+                <tr>
+                    <td>{{ p.receipt_number }}</td>
+                    <td>{{ p.payment_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>{{ p.payment_method.name }}</td>
+                    <td>{{ p.transaction_reference or '-' }}</td>
+                    <td class="text-end fw-semibold">{{ currency_symbol }}{{ "{:,.2f}".format(p.amount) }}</td>
+                    <td class="text-end no-print">
+                        <a href="{{ url_for('payments.receipt_view', payment_id=p.id) }}" class="btn btn-sm btn-link p-0">Receipt</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

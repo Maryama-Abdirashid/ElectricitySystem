@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Record Meter Reading{% endblock %}
+{% block page_heading %}Record Monthly Meter Reading{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card p-4">
+            <form method="post" class="needs-validation" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Select Customer Meter</label>
+                        <select id="readingMeterSelect" name="meter_id" class="form-select" required>
+                            <option value="">Choose an active meter...</option>
+                            {% for m in meters %}
+                                <option value="{{ m.id }}">{{ m.meter_number }} — {{ m.customer.full_name }} ({{ m.customer.customer_number }})</option>
+                            {% endfor %}
+                        </select>
+                        <div id="readingTariffHint" class="form-text text-primary fw-semibold"></div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Billing Year</label>
+                        <input type="number" name="billing_year" class="form-control" value="{{ default_year }}" min="2000" max="2100" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Billing Month</label>
+                        <select name="billing_month" class="form-select" required>
+                            {% for m in range(1, 13) %}
+                                <option value="{{ m }}" {% if m == default_month %}selected{% endif %}>{{ "%02d"|format(m) }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Reading Date</label>
+                        <input type="date" name="reading_date" class="form-control" value="{{ today }}" required>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Previous Reading (kWh)</label>
+                        <input id="previousReadingInput" type="number" step="0.01" min="0" name="previous_reading" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Current Reading (kWh)</label>
+                        <input id="currentReadingInput" type="number" step="0.01" min="0" name="current_reading" class="form-control" required>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Notes (Optional)</label>
+                        <input type="text" name="notes" class="form-control" placeholder="Field technician remarks">
+                    </div>
+
+                    <div class="col-12">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="autoGenerateBill" name="auto_generate_bill" checked>
+                            <label class="form-check-label fw-semibold" for="autoGenerateBill">Automatically generate monthly electricity bill after saving reading</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-save"></i> Save Meter Reading
+                    </button>
+                    <a href="{{ url_for('readings.list_readings') }}" class="btn btn-light border">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card p-4 bg-light">
+            <h6 class="fw-bold mb-3">Live Consumption Calculator</h6>
+            <div class="mb-3">
+                <div class="small text-muted">Formula</div>
+                <div class="fw-semibold">Units = Current &minus; Previous</div>
+            </div>
+            <div class="p-3 bg-white rounded border mb-3">
+                <div class="small text-muted">Units Consumed</div>
+                <div id="unitsConsumedPreview" class="fs-4 fw-bold text-primary">0.00 kWh</div>
+            </div>
+            <div class="p-3 bg-white rounded border">
+                <div class="small text-muted">Estimated Bill Amount ({{ currency_symbol }})</div>
+                <div id="estimatedAmountPreview" class="fs-4 fw-bold text-success">0.00</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

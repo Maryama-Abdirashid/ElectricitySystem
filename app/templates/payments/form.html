@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Record Payment{% endblock %}
+{% block page_heading %}Record Customer Payment{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card p-4">
+            <form method="post" class="needs-validation" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Select Unpaid / Partial Bill</label>
+                    <select id="paymentBillSelect" name="bill_id" class="form-select" required>
+                        <option value="">Choose an open invoice...</option>
+                        {% for b in open_bills %}
+                            <option value="{{ b.id }}"
+                                data-balance="{{ '%.2f'|format(b.balance_due) }}"
+                                {% if selected_bill and selected_bill.id == b.id %}selected{% endif %}>
+                                {{ b.invoice_number }} — {{ b.customer.full_name }} ({{ b.period_label }}) | Balance: {{ currency_symbol }}{{ "{:,.2f}".format(b.balance_due) }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Payment Method</label>
+                        <select id="paymentMethodSelect" name="payment_method_id" class="form-select" required>
+                            {% for m in methods %}
+                                <option value="{{ m.id }}"
+                                    data-code="{{ m.code }}"
+                                    data-requires-ref="{{ 'true' if m.requires_reference else 'false' }}">
+                                    {{ m.name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Payment Amount ({{ currency_symbol }})</label>
+                        <input id="paymentAmountInput" type="number" step="0.01" min="0.01" name="amount" class="form-control" required>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">
+                            Transaction Reference
+                            <span id="refRequiredBadge" class="badge bg-warning text-dark d-none">Required</span>
+                        </label>
+                        <input id="transactionRefInput" type="text" name="transaction_reference" class="form-control" placeholder="e.g. MOMO-TXN-89214">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">
+                            Payer Mobile Number
+                            <span id="phoneRequiredBadge" class="badge bg-warning text-dark d-none">Required</span>
+                        </label>
+                        <input id="payerPhoneInput" type="text" name="payer_phone" class="form-control" placeholder="Required for Mobile Money">
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Notes (Optional)</label>
+                    <input type="text" name="notes" class="form-control" placeholder="Counter or payment remarks">
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-success px-4">
+                        <i class="bi bi-check2-circle"></i> Confirm &amp; Issue Receipt
+                    </button>
+                    <a href="{{ url_for('payments.list_payments') }}" class="btn btn-light border">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

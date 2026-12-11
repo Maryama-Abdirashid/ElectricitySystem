@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}{{ customer.full_name }}{% endblock %}
+{% block page_heading %}Customer Profile: {{ customer.customer_number }}{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <h5 class="fw-bold mb-1">{{ customer.full_name }}</h5>
+                    <span class="badge bg-light text-dark border text-capitalize">{{ customer.customer_category }}</span>
+                    {% if customer.is_active %}
+                        <span class="badge bg-success">Active</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Inactive</span>
+                    {% endif %}
+                </div>
+                {% if current_user.has_role('admin', 'staff') %}
+                <a href="{{ url_for('customers.edit_customer', customer_id=customer.id) }}" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-pencil"></i> Edit
+                </a>
+                {% endif %}
+            </div>
+
+            <dl class="row small mb-3">
+                <dt class="col-4 text-muted">Customer #</dt><dd class="col-8 fw-semibold">{{ customer.customer_number }}</dd>
+                <dt class="col-4 text-muted">Email</dt><dd class="col-8">{{ customer.email }}</dd>
+                <dt class="col-4 text-muted">Phone</dt><dd class="col-8">{{ customer.phone }}</dd>
+                <dt class="col-4 text-muted">Address</dt><dd class="col-8">{{ customer.address }}</dd>
+                <dt class="col-4 text-muted">Tariff Plan</dt>
+                <dd class="col-8">{{ customer.tariff_plan.name }} ({{ currency_symbol }}{{ "{:.4f}".format(customer.tariff_plan.price_per_kwh) }}/kWh)</dd>
+                <dt class="col-4 text-muted">Portal User</dt>
+                <dd class="col-8">{{ customer.user.username if customer.user else 'Not provisioned' }}</dd>
+            </dl>
+
+            {% if current_user.has_role('admin', 'staff') %}
+            <div class="d-flex flex-wrap gap-2 mt-auto pt-2 border-top">
+                <form method="post" action="{{ url_for('customers.toggle_customer_status', customer_id=customer.id) }}" data-confirm="Change active status for {{ customer.full_name }}?">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-{{ 'warning' if customer.is_active else 'success' }}">
+                        {{ 'Deactivate' if customer.is_active else 'Reactivate' }}
+                    </button>
+                </form>
+                {% if current_user.is_admin %}
+                <form method="post" action="{{ url_for('customers.delete_customer', customer_id=customer.id) }}" data-confirm="Permanently delete {{ customer.full_name }}? Only allowed if no financial history exists.">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Assigned Electricity Meters</h6>
+                {% if current_user.has_role('admin', 'staff') %}
+                <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#addMeterCollapse">
+                    <i class="bi bi-plus-lg"></i> Assign Meter
+                </button>
+                {% endif %}
+            </div>
+
+            {% if current_user.has_role('admin', 'staff') %}
+            <div class="collapse mb-3" id="addMeterCollapse">
+                <form method="post" action="{{ url_for('customers.add_meter', customer_id=customer.id) }}" class="border rounded p-3 bg-light row g-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="col-md-4"><input type="text" name="meter_number" class="form-control form-control-sm" placeholder="Meter #" required></div>
+                    <div class="col-md-3">
+                        <select name="meter_type" class="form-select form-select-sm">
+                            <option value="digital">Digital</option>
+                            <option value="smart">Smart</option>
+                            <option value="three_phase">Three Phase</option>
+                            <option value="analog">Analog</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3"><input type="number" step="0.01" min="0" name="initial_reading" class="form-control form-control-sm" placeholder="Initial kWh" value="0"></div>
+                    <div class="col-md-2"><button type="submit" class="btn btn-sm btn-success w-100">Save</button></div>
+                </form>
+            </div>
+            {% endif %}
+
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>Meter #</th>
+                            <th>Type</th>
+                            <th>Initial</th>
+                            <th>Installed</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in customer.meters %}
+                        <tr>
+                            <td class="fw-semibold"><code>{{ m.meter_number }}</code></td>
+                            <td class="text-capitalize">{{ m.meter_type.replace('_', ' ') }}</td>
+                            <td>{{ "{:,.2f}".format(m.initial_reading) }}</td>
+                            <td>{{ m.installation_date.strftime('%Y-%m-%d') }}</td>
+                            <td><span class="badge bg-{{ 'success' if m.status == 'active' else 'secondary' }} text-uppercase">{{ m.status }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0">Billing History</h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Invoice #</th>
+                    <th>Period</th>
+                    <th>Units (kWh)</th>
+                    <th class="text-end">Total</th>
+                    <th class="text-end">Paid</th>
+                    <th class="text-end">Balance</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in bills %}
+                <tr>
+                    <td class="fw-semibold">{{ b.invoice_number }}</td>
+                    <td>{{ b.period_label }}</td>
+                    <td>{{ "{:,.2f}".format(b.units_consumed) }}</td>
+                    <td class="text-end">{{ currency_symbol }}{{ "{:,.2f}".format(b.total_amount) }}</td>
+                    <td class="text-end text-success">{{ currency_symbol }}{{ "{:,.2f}".format(b.amount_paid) }}</td>
+                    <td class="text-end fw-semibold">{{ currency_symbol }}{{ "{:,.2f}".format(b.balance_due) }}</td>
+                    <td><span class="badge bg-{{ {'paid':'success','partial':'warning','unpaid':'primary','overdue':'danger'}[b.status] }} text-uppercase">{{ b.status }}</span></td>
+                    <td class="text-end">
+                        <a href="{{ url_for('bills.detail_bill', bill_id=b.id) }}" class="btn btn-sm btn-light border">Invoice</a>
+                        {% if b.balance_due > 0 and current_user.has_role('admin', 'staff') %}
+                            <a href="{{ url_for('payments.record_payment_view', bill_id=b.id) }}" class="btn btn-sm btn-success">Pay</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="text-center text-muted py-3">No bills generated yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

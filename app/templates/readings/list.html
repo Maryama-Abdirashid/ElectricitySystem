@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Meter Readings{% endblock %}
+{% block page_heading %}{{ 'My Electricity Consumption' if current_user.is_customer else 'Meter Reading Management' }}{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            {% if not current_user.is_customer %}
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Search Customer / Meter</label>
+                <input type="text" name="q" value="{{ q or '' }}" class="form-control" placeholder="Customer name, #, or meter #">
+            </div>
+            {% endif %}
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Year</label>
+                <input type="number" name="year" value="{{ year or '' }}" class="form-control" placeholder="e.g. 2026">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Month</label>
+                <select name="month" class="form-select">
+                    <option value="">All Months</option>
+                    {% for m in range(1, 13) %}
+                        <option value="{{ m }}" {% if month == m %}selected{% endif %}>{{ "%02d"|format(m) }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-funnel"></i> Filter</button>
+                {% if current_user.has_role('admin', 'staff') %}
+                <a href="{{ url_for('readings.new_reading') }}" class="btn btn-success ms-auto">
+                    <i class="bi bi-plus-lg"></i> Record Reading
+                </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Period</th>
+                    {% if not current_user.is_customer %}<th>Customer</th>{% endif %}
+                    <th>Meter #</th>
+                    <th class="text-end">Previous</th>
+                    <th class="text-end">Current</th>
+                    <th class="text-end">Units (kWh)</th>
+                    <th>Reading Date</th>
+                    <th>Billing Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in readings %}
+                <tr>
+                    <td class="fw-semibold">{{ r.period_label }}</td>
+                    {% if not current_user.is_customer %}
+                    <td><a href="{{ url_for('customers.detail_customer', customer_id=r.customer_id) }}" class="text-decoration-none">{{ r.customer.full_name }}</a></td>
+                    {% endif %}
+                    <td><code>{{ r.meter.meter_number }}</code></td>
+                    <td class="text-end">{{ "{:,.2f}".format(r.previous_reading) }}</td>
+                    <td class="text-end">{{ "{:,.2f}".format(r.current_reading) }}</td>
+                    <td class="text-end fw-bold text-primary">{{ "{:,.2f}".format(r.units_consumed) }}</td>
+                    <td class="small text-muted">{{ r.reading_date.strftime('%Y-%m-%d') }}</td>
+                    <td>
+                        {% if r.bill %}
+                            <a href="{{ url_for('bills.detail_bill', bill_id=r.bill.id) }}" class="badge bg-success text-decoration-none">
+                                {{ r.bill.invoice_number }}
+                            </a>
+                        {% elif current_user.has_role('admin', 'staff') %}
+                            <form method="post" action="{{ url_for('bills.generate_from_reading', reading_id=r.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Generate Bill</button>
+                            </form>
+                        {% else %}
+                            <span class="badge bg-secondary">Pending Bill</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="text-center text-muted py-4">No meter readings found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if pagination and pagination.pages > 1 %}
+    <div class="card-footer bg-white d-flex justify-content-end">
+        <ul class="pagination pagination-sm mb-0">
+            {% for p in pagination.iter_pages() %}
+                {% if p %}
+                    <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('readings.list_readings', page=p, q=q, year=year, month=month) }}">{{ p }}</a>
+                    </li>
+                {% else %}
+                    <li class="page-item disabled"><span class="page-link">...</span></li>
+                {% endif %}
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

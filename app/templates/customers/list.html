@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Customers{% endblock %}
+{% block page_heading %}Customer Management{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Search</label>
+                <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Customer #, name, email, phone, or meter #">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Category</label>
+                <select name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat }}" {% if category == cat %}selected{% endif %}>{{ cat|title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Status</label>
+                <select name="status" class="form-select">
+                    <option value="">All</option>
+                    <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
+                    <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Inactive</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-search"></i> Filter</button>
+                <a href="{{ url_for('customers.new_customer') }}" class="btn btn-success"><i class="bi bi-plus-lg"></i> Add</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Customer #</th>
+                    <th>Name &amp; Contact</th>
+                    <th>Category</th>
+                    <th>Meter #</th>
+                    <th>Tariff Plan</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in customers %}
+                <tr>
+                    <td><a href="{{ url_for('customers.detail_customer', customer_id=c.id) }}" class="fw-bold text-decoration-none">{{ c.customer_number }}</a></td>
+                    <td>
+                        <div class="fw-semibold">{{ c.full_name }}</div>
+                        <small class="text-muted">{{ c.phone }} &bull; {{ c.email }}</small>
+                    </td>
+                    <td><span class="badge bg-light text-dark border text-capitalize">{{ c.customer_category }}</span></td>
+                    <td>
+                        {% if c.primary_meter %}
+                            <code>{{ c.primary_meter.meter_number }}</code>
+                        {% else %}
+                            <span class="text-muted">None</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div>{{ c.tariff_plan.name }}</div>
+                        <small class="text-muted">{{ currency_symbol }}{{ "{:.4f}".format(c.tariff_plan.price_per_kwh) }}/kWh</small>
+                    </td>
+                    <td>
+                        {% if c.is_active %}
+                            <span class="badge bg-success badge-status">Active</span>
+                        {% else %}
+                            <span class="badge bg-secondary badge-status">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <a href="{{ url_for('customers.detail_customer', customer_id=c.id) }}" class="btn btn-sm btn-light border" title="View"><i class="bi bi-eye"></i></a>
+                        <a href="{{ url_for('customers.edit_customer', customer_id=c.id) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No customers match your filter criteria.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if pagination and pagination.pages > 1 %}
+    <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+        <small class="text-muted">Showing page {{ pagination.page }} of {{ pagination.pages }} ({{ pagination.total }} total)</small>
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                {% for p in pagination.iter_pages() %}
+                    {% if p %}
+                        <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('customers.list_customers', page=p, q=q, category=category, status=status) }}">{{ p }}</a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled"><span class="page-link">...</span></li>
+                    {% endif %}
+                {% endfor %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

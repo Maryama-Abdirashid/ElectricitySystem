@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Customer' if customer else 'Register Customer' }}{% endblock %}
+{% block page_heading %}{{ 'Edit Customer: ' + customer.customer_number if customer else 'Register New Customer' }}{% endblock %}
+
+{% block content %}
+<div class="card p-4">
+    <form method="post" class="needs-validation" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <h6 class="fw-bold text-primary mb-3">Customer Profile</h6>
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Customer Number</label>
+                <input type="text" name="customer_number" class="form-control" value="{{ customer.customer_number if customer else suggested_number }}" {% if customer %}readonly{% endif %} required>
+            </div>
+            <div class="col-md-8">
+                <label class="form-label fw-semibold">Full Name / Business Name</label>
+                <input type="text" name="full_name" class="form-control" value="{{ customer.full_name if customer else '' }}" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Email Address</label>
+                <input type="email" name="email" class="form-control" value="{{ customer.email if customer else '' }}" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Phone Number</label>
+                <input type="text" name="phone" class="form-control" value="{{ customer.phone if customer else '' }}" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Customer Category</label>
+                <select name="customer_category" class="form-select" required>
+                    {% for cat in categories %}
+                        <option value="{{ cat }}" {% if customer and customer.customer_category == cat %}selected{% endif %}>{{ cat|title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Tariff Plan</label>
+                <select name="tariff_plan_id" class="form-select" required>
+                    {% for t in tariffs %}
+                        <option value="{{ t.id }}" {% if customer and customer.tariff_plan_id == t.id %}selected{% endif %}>
+                            {{ t.name }} ({{ t.customer_category|title }} - {{ currency_symbol }}{{ "{:.4f}".format(t.price_per_kwh) }}/kWh)
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Service Address</label>
+                <input type="text" name="address" class="form-control" value="{{ customer.address if customer else '' }}" required>
+            </div>
+            {% if customer %}
+            <div class="col-12">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="isActiveSwitch" name="is_active" {% if customer.is_active %}checked{% endif %}>
+                    <label class="form-check-label fw-semibold" for="isActiveSwitch">Customer Account Active</label>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if not customer %}
+        <hr>
+        <h6 class="fw-bold text-primary mb-3">Initial Electricity Meter</h6>
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Meter Number</label>
+                <input type="text" name="meter_number" class="form-control" placeholder="e.g. MTR-10009" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Meter Type</label>
+                <select name="meter_type" class="form-select">
+                    <option value="digital">Digital</option>
+                    <option value="smart">Smart Meter</option>
+                    <option value="three_phase">Three Phase</option>
+                    <option value="analog">Analog</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Initial Reading (kWh)</label>
+                <input type="number" step="0.01" min="0" name="initial_reading" class="form-control" value="0.00" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Installation Date</label>
+                <input type="date" name="installation_date" class="form-control" value="{{ today }}">
+            </div>
+            <div class="col-12">
+                <label class="form-label fw-semibold">Meter Location Notes</label>
+                <input type="text" name="location_notes" class="form-control" placeholder="e.g. Exterior front wall">
+            </div>
+        </div>
+
+        <hr>
+        <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" id="createPortalAccount" name="create_portal_account">
+            <label class="form-check-label fw-semibold" for="createPortalAccount">Create Customer Self-Service Portal Login</label>
+        </div>
+        <div id="portalAccountFields" class="row g-3 mb-4 d-none">
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Portal Username</label>
+                <input type="text" name="portal_username" class="form-control" placeholder="Defaults to email prefix">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Initial Portal Password</label>
+                <input type="password" name="portal_password" class="form-control" minlength="6" placeholder="Minimum 6 characters">
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary px-4">
+                <i class="bi bi-check-lg"></i> {{ 'Save Changes' if customer else 'Register Customer' }}
+            </button>
+            <a href="{{ url_for('customers.list_customers') }}" class="btn btn-light border">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

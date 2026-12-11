@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Payments{% endblock %}
+{% block page_heading %}{{ 'My Payment History' if current_user.is_customer else 'Payment Management' }}{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            {% if not current_user.is_customer %}
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Search</label>
+                <input type="text" name="q" value="{{ q or '' }}" class="form-control" placeholder="Receipt #, invoice #, customer, reference">
+            </div>
+            {% endif %}
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Payment Method</label>
+                <select name="method_id" class="form-select">
+                    <option value="">All Methods</option>
+                    {% for m in methods %}
+                        <option value="{{ m.id }}" {% if method_id == m.id %}selected{% endif %}>{{ m.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-funnel"></i> Filter</button>
+                {% if current_user.has_role('admin', 'staff') %}
+                <a href="{{ url_for('payments.record_payment_view') }}" class="btn btn-success ms-auto">
+                    <i class="bi bi-plus-lg"></i> Record Payment
+                </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Receipt #</th>
+                    <th>Date</th>
+                    {% if not current_user.is_customer %}<th>Customer</th>{% endif %}
+                    <th>Invoice #</th>
+                    <th>Method</th>
+                    <th>Reference</th>
+                    <th class="text-end">Amount</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in payments %}
+                <tr>
+                    <td class="fw-semibold"><a href="{{ url_for('payments.receipt_view', payment_id=p.id) }}" class="text-decoration-none">{{ p.receipt_number }}</a></td>
+                    <td class="small text-muted">{{ p.payment_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                    {% if not current_user.is_customer %}
+                    <td>{{ p.customer.full_name }}</td>
+                    {% endif %}
+                    <td><a href="{{ url_for('bills.detail_bill', bill_id=p.bill_id) }}" class="text-decoration-none">{{ p.bill.invoice_number }}</a></td>
+                    <td><span class="badge bg-light text-dark border">{{ p.payment_method.name }}</span></td>
+                    <td class="small">{{ p.transaction_reference or '-' }}</td>
+                    <td class="text-end fw-bold text-success">{{ currency_symbol }}{{ "{:,.2f}".format(p.amount) }}</td>
+                    <td class="text-end">
+                        <a href="{{ url_for('payments.receipt_view', payment_id=p.id) }}" class="btn btn-sm btn-light border"><i class="bi bi-receipt"></i> Receipt</a>
+                        <a href="{{ url_for('payments.download_receipt_pdf', payment_id=p.id) }}" class="btn btn-sm btn-outline-danger"><i class="bi bi-file-earmark-pdf"></i></a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="text-center text-muted py-4">No payments found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if pagination and pagination.pages > 1 %}
+    <div class="card-footer bg-white d-flex justify-content-end">
+        <ul class="pagination pagination-sm mb-0">
+            {% for p in pagination.iter_pages() %}
+                {% if p %}
+                    <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('payments.list_payments', page=p, q=q, method_id=method_id) }}">{{ p }}</a>
+                    </li>
+                {% else %}
+                    <li class="page-item disabled"><span class="page-link">...</span></li>
+                {% endif %}
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

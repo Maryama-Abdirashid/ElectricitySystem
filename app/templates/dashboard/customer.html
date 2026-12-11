@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Customer Dashboard{% endblock %}
+{% block page_heading %}My Electricity Account{% endblock %}
+
+{% block content %}
+<div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center mb-4">
+    <div>
+        <div class="fw-bold text-dark">{{ data.customer.full_name }} <span class="badge bg-secondary ms-1">{{ data.customer.customer_number }}</span></div>
+        <small class="text-muted">
+            Tariff: <strong>{{ data.customer.tariff_plan.name }}</strong> ({{ currency_symbol }}{{ "{:.4f}".format(data.customer.tariff_plan.price_per_kwh) }}/kWh)
+            {% if data.customer.primary_meter %} | Meter: <strong>{{ data.customer.primary_meter.meter_number }}</strong>{% endif %}
+        </small>
+    </div>
+    <span class="badge bg-info text-dark text-uppercase">{{ data.customer.customer_category }}</span>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label">Outstanding Balance</div>
+            <div class="stat-value {% if data.outstanding_balance > 0 %}text-danger{% else %}text-success{% endif %}">
+                {{ currency_symbol }}{{ "{:,.2f}".format(data.outstanding_balance) }}
+            </div>
+            <small class="text-muted">{{ data.unpaid_bills_count }} open bill(s)</small>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label">Total Paid</div>
+            <div class="stat-value text-success">{{ currency_symbol }}{{ "{:,.2f}".format(data.total_paid) }}</div>
+            <small class="text-muted">{{ data.paid_bills_count }} settled bill(s)</small>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label">Total Consumption</div>
+            <div class="stat-value">{{ "{:,.1f}".format(data.total_units) }} kWh</div>
+            <small class="text-muted">Recorded electricity usage</small>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label">Total Bills</div>
+            <div class="stat-value">{{ data.total_bills }}</div>
+            <small class="text-muted">Invoices issued</small>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-12">
+        <div class="card p-3 p-md-4">
+            <h5 class="fw-bold mb-1">Electricity Consumption Trend (kWh)</h5>
+            <small class="text-muted mb-3 d-block">Monthly kilowatt-hour usage history</small>
+            <div style="height: 270px;">
+                <canvas id="customerUsageChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0">Recent Bills &amp; Invoices</h6>
+                <a href="{{ url_for('bills.list_bills') }}" class="btn btn-sm btn-outline-primary">All Bills</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Invoice</th>
+                            <th>Period</th>
+                            <th class="text-end">Units</th>
+                            <th class="text-end">Total</th>
+                            <th class="text-end">Balance</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for bill in data.recent_bills %}
+                        <tr>
+                            <td class="fw-semibold">{{ bill.invoice_number }}</td>
+                            <td>{{ bill.period_label }}</td>
+                            <td class="text-end">{{ "{:,.2f}".format(bill.units_consumed) }}</td>
+                            <td class="text-end">{{ currency_symbol }}{{ "{:,.2f}".format(bill.total_amount) }}</td>
+                            <td class="text-end fw-semibold">{{ currency_symbol }}{{ "{:,.2f}".format(bill.balance_due) }}</td>
+                            <td>
+                                {% set badge = {'paid':'success','partial':'warning','unpaid':'primary','overdue':'danger'}[bill.status] %}
+                                <span class="badge bg-{{ badge }} badge-status text-uppercase">{{ bill.status }}</span>
+                            </td>
+                            <td class="text-end">
+                                <a href="{{ url_for('bills.detail_bill', bill_id=bill.id) }}" class="btn btn-sm btn-light border" title="View Invoice">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{{ url_for('bills.download_bill_pdf', bill_id=bill.id) }}" class="btn btn-sm btn-outline-danger" title="Download PDF">
+                                    <i class="bi bi-file-earmark-pdf"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7" class="text-center text-muted py-4">No bills issued yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0">Recent Payments</h6>
+                <a href="{{ url_for('payments.list_payments') }}" class="btn btn-sm btn-outline-primary">All Payments</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Receipt</th>
+                            <th>Method</th>
+                            <th class="text-end">Amount</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pay in data.recent_payments %}
+                        <tr>
+                            <td><a href="{{ url_for('payments.receipt_view', payment_id=pay.id) }}" class="fw-semibold text-decoration-none">{{ pay.receipt_number }}</a></td>
+                            <td>{{ pay.payment_method.name }}</td>
+                            <td class="text-end text-success fw-semibold">{{ currency_symbol }}{{ "{:,.2f}".format(pay.amount) }}</td>
+                            <td class="text-muted small">{{ pay.payment_date.strftime('%Y-%m-%d') }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">No payment history yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const ctx = document.getElementById("customerUsageChart");
+    if (ctx) {
+        new Chart(ctx, {
+            type: "line",
+            data: {
+                labels: {{ data.chart_labels | tojson }},
+                datasets: [{
+                    label: "Units Consumed (kWh)",
+                    data: {{ data.chart_units | tojson }},
+                    borderColor: "#0284C7",
+                    backgroundColor: "rgba(56, 189, 248, 0.2)",
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 4
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+        });
+    }
+});
+</script>
+{% endblock %}
